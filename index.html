@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حساب جدتي</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ygeyqhjrjvstczrbbzrx.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#eef1fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11141f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="حساب جدتي">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header><h1>حساب جدتي</h1><button id="cloud" class="cloud" data-act="cloud" type="button"></button></header>
+<main>
+  <section id="due" class="due"></section>
+  <form id="add" class="card" novalidate autocomplete="off">
+    <label class="amt"><span>كم دفعت؟</span><span class="amtbox"><input id="amt" inputmode="decimal" enterkeyhint="next" placeholder="0" maxlength="40" aria-label="المبلغ بالدينار"><b>دينار</b></span></label>
+    <label><span>شو اشتريت ومن وين؟</span><input id="what" maxlength="120" enterkeyhint="done" placeholder="مثلاً: جبر مول، مواد تموينية"></label>
+    <div id="sug" class="sug" aria-label="اقتراحات"></div>
+    <div class="when"><div class="seg" id="seg"><button type="button" data-act="day" data-v="0">اليوم</button><button type="button" data-act="day" data-v="1">مبارح</button><button type="button" data-act="day" data-v="x">يوم ثاني</button></div><input type="date" id="at" aria-label="التاريخ" hidden></div>
+    <button class="main" type="submit">سجّل</button>
+  </form>
+  <div id="list"></div>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" popover="manual"></div>
+<noscript>الصفحة بحاجة JavaScript.</noscript>
+<script src="js/core.js"></script><script src="js/store.js"></script><script src="js/app.js"></script>
+</body>
+</html>
