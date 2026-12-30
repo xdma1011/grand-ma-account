@@ -80,6 +80,6 @@
   }
   const same = (a, b) => { const e = { items: [], pays: [], set: { u: -1 } }; return JSON.stringify(merge(a, e)) === JSON.stringify(merge(b, e)); };
 
-  root.Core = { DATE, parseAmount, fmt, today, monthOf, monthName, dm, sum, live, openMonths, closed, suggest, message, phone, clean, merge, same };
+  root.Core = { digits: t => latin(t).trim(), DATE, parseAmount, fmt, today, monthOf, monthName, dm, sum, live, openMonths, closed, suggest, message, phone, clean, merge, same };
   if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

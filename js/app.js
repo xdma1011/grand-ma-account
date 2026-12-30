@@ -1,9 +1,11 @@
 (function () {
   'use strict';
   const { fmt, monthName, dm, openMonths, closed } = Core;
-  const UPDATED = '2026-12-30 13:56'; // آخر تعديل على الكود (توقيت عمّان). غيّره مع كل نشر
+  const UPDATED = '2026-12-30 14:19'; // آخر تعديل على الكود (توقيت عمّان). غيّره مع كل نشر
   const $ = (s, r = document) => r.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const n = f => `<bdi dir="ltr" class="n">${fmt(f)}</bdi>`, jd = f => `${n(f)} <small>دينار</small>`;
+  const PASS = '123'; // بس عشان ما ينكبس التصفير بالغلط
+  const copyBtn = f => f ? `<button type="button" class="cp" data-act="num" data-v="${f}" aria-label="انسخ المجموع ${fmt(f)}" title="انسخ المجموع"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M15 9V5.5A2.5 2.5 0 0 0 12.5 3h-7A2.5 2.5 0 0 0 3 5.5v7A2.5 2.5 0 0 0 5.5 15H9"/></svg></button>` : '';
   const WEEK = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const shift = k => { const d = new Date(); d.setDate(d.getDate() - k); return Core.today(d); };
   const dayName = at => at === shift(0) ? 'اليوم' : at === shift(1) ? 'مبارح' : `${WEEK[new Date(at + 'T12:00').getDay()]} ${dm(at)}`;
@@ -30,11 +32,11 @@
   function draw() {
     const open = openMonths(Store.db), old = closed(Store.db), total = Core.sum(open.map(m => ({ amt: m.total }))), [txt, cls] = STATE[Store.state];
     $('#cloud').textContent = txt || 'الإعدادات'; $('#cloud').className = 'cloud ' + cls;
-    $('#due').innerHTML = `<span>${open.length === 1 ? 'مجموع ' + monthName(open[0].month) : 'المجموع اللي ما تحاسبتوا عليه'}</span><strong>${jd(total)}</strong>${open.length > 1 ? `<p>${open.map(m => `${monthName(m.month)} ${n(m.total)}`).join(' · ')}</p>` : ''}`;
+    $('#due').innerHTML = `<span>${open.length === 1 ? 'مجموع ' + monthName(open[0].month) : 'المجموع اللي ما تحاسبتوا عليه'}</span><div class="sum"><strong>${jd(total)}</strong>${copyBtn(total)}</div>${open.length > 1 ? `<p>${open.map(m => `${monthName(m.month)} ${n(m.total)}`).join(' · ')}</p>` : ''}`;
     const empty = !open.length && !old.length;
     $('#list').innerHTML = (Store.code && !Store.safe ? `<section class="card keep"><b>احفظ رمز الاسترجاع</b><p>لو ضاع التلفون أو انمسح المتصفح، هالرمز بيرجّع كل حسابك.</p><div class="btns"><button type="button" class="main" data-act="keep-wa">ابعته لواتسابي</button><button type="button" data-act="keep-copy">انسخه</button></div></section>` : '')
       + (empty ? `<section class="none"><p>ما في مشتريات لسا. اكتب أول وحدة فوق.</p><button type="button" class="link" data-act="join">مسجّل من قبل؟ رجّع حسابك بالرمز</button></section>` : '')
-      + open.map(m => `<section class="card month"><header><h2>${monthName(m.month)}</h2><strong>${jd(m.total)}</strong></header>${rows(m.items)}<div class="btns"><button type="button" class="wa" data-act="wa" data-m="${m.month}">ابعت واتساب</button><button type="button" data-act="settle" data-m="${m.month}">حاسبوني، صفّر</button></div></section>`).join('')
+      + open.map(m => `<section class="card month"><header><h2>${monthName(m.month)}</h2><span class="sum"><strong>${jd(m.total)}</strong>${copyBtn(m.total)}</span></header>${rows(m.items)}<div class="btns"><button type="button" class="wa" data-act="wa" data-m="${m.month}">ابعت واتساب</button><button type="button" data-act="settle" data-m="${m.month}">حاسبوني، صفّر</button></div></section>`).join('')
       + (old.length ? `<details class="card old"${$('.old') && $('.old').open ? ' open' : ''}><summary>حسابات مسكّرة <span class="n">${old.length}</span></summary>${old.map(p => `<button type="button" class="row" data-act="paid" data-id="${p.id}"><span>${p.month ? monthName(p.month) : 'حساب'}<small>تحاسبتوا ${dm(Core.today(new Date(p.c)))}</small></span>${n(p.total)}</button>`).join('')}</details>` : '')
       + `<p class="foot">آخر تحديث للبرنامج: <bdi dir="ltr">${UPDATED}</bdi></p>`;
     hints();
@@ -72,14 +74,16 @@
   }
   function settle(month) {
     const m = openMonths(Store.db).find(o => o.month === month); if (!m) return;
-    sheet(`<h3>استلمت ${jd(m.total)}؟</h3><p>حساب ${monthName(month)} بيتسكّر وبيصير صفر. ما بينمسح إشي: بتلاقيه تحت بـ«حسابات مسكّرة»، وبتقدر ترجّعه.</p><div class="btns"><button type="button" class="main" data-act="ok">آه، صفّر الحساب</button><button type="button" data-act="x">لسا</button></div>`, {
-      ok() { const id = Store.id(); if (save([['pays', { id, month }], ...m.items.map(x => ['items', { ...x, sid: id }])])) { close(); toast(`تسكّر حساب ${monthName(month)}`, 'تراجع', () => reopen(id)); } }
+    sheet(`<h3>استلمت ${jd(m.total)}؟</h3><p>حساب ${monthName(month)} بيتسكّر وبيصير صفر. ما بينمسح إشي: بتلاقيه تحت بـ«حسابات مسكّرة»، وبتقدر ترجّعه.</p><label><span>كلمة السر</span><input id="sK" type="password" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="10"></label><div class="btns"><button type="button" class="main" data-act="ok">آه، صفّر الحساب</button><button type="button" data-act="x">لسا</button></div>`, {
+      ok() { if (Core.digits($('#sK').value) !== PASS) { toast('كلمة السر غلط'); $('#sK').value = ''; $('#sK').focus(); return; } const id = Store.id(); if (save([['pays', { id, month }], ...m.items.map(x => ['items', { ...x, sid: id }])])) { close(); toast(`تسكّر حساب ${monthName(month)}`, 'تراجع', () => reopen(id)); } }
     });
+    $('#sK').focus();
+    $('#sK').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); acts.ok(); } });
   }
   function reopen(id) { const p = closed(Store.db).find(o => o.id === id); if (p && save([['pays', { id, d: 1 }], ...p.items.map(x => ['items', { ...x, sid: '' }])])) toast('رجع الحساب مفتوح'); }
   function paid(id) {
     const p = closed(Store.db).find(o => o.id === id); if (!p) return;
-    sheet(`<h3>${p.month ? monthName(p.month) : 'حساب'} <small>مسكّر</small></h3><p class="big">${jd(p.total)}</p><div class="roll">${rows(p.items, true)}</div><div class="btns"><button type="button" class="wa" data-act="wa">ابعت واتساب</button><button type="button" data-act="back">رجّعه مفتوح</button><button type="button" data-act="x">إغلاق</button></div>`, {
+    sheet(`<h3>${p.month ? monthName(p.month) : 'حساب'} <small>مسكّر</small></h3><div class="sum big"><strong>${jd(p.total)}</strong>${copyBtn(p.total)}</div><div class="roll">${rows(p.items, true)}</div><div class="btns"><button type="button" class="wa" data-act="wa">ابعت واتساب</button><button type="button" data-act="back">رجّعه مفتوح</button><button type="button" data-act="x">إغلاق</button></div>`, {
       wa() { send(Core.message('حساب جدتي', [{ month: p.month, items: p.items, total: p.total }])); }, back() { close(); reopen(id); }
     });
   }
@@ -131,6 +135,7 @@
   }
 
   const ACT = {
+    num: async b => { const v = fmt(+b.dataset.v).replace(/,/g, ''); toast(await copy(v) ? `انتسخ: ${v}` : 'ما زبط النسخ'); },
     day: b => { setDay(b.dataset.v); if (day === 'x') try { at.showPicker(); } catch (e) { at.focus(); } },
     pick: b => { what.value = b.textContent; hints(); if (!Core.parseAmount(amt.value)) amt.focus(); },
     edit: b => edit(b.dataset.id), settle: b => settle(b.dataset.m), paid: b => paid(b.dataset.id), cloud: settings, join: () => join(), x: close,
