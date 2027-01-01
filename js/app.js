@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const { fmt, monthName, dm, openMonths, closed } = Core;
-  const UPDATED = '2027-01-01 12:10'; // آخر تعديل على الكود (توقيت عمّان). غيّره مع كل نشر
+  const UPDATED = '2027-01-01 12:40'; // آخر تعديل على الكود (توقيت عمّان). غيّره مع كل نشر
   const $ = (s, r = document) => r.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const n = f => `<bdi dir="ltr" class="n">${fmt(f)}</bdi>`, jd = f => `${n(f)} <small>دينار</small>`;
   const PASS = '123'; // بس عشان ما ينكبس التصفير بالغلط
@@ -165,6 +165,8 @@
 
   let last = shift(0);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && last !== shift(0)) { last = shift(0); draw(); } });
+  // فات من صفحة «تطبيقاتي»: بنعرضله كبسة الرجوع إلها
+  try { document.getElementById('hubBtn').hidden = sessionStorage.getItem('hub') !== '1'; } catch (e) { /* بدونها */ }
   Store.on(draw); setDay('0'); draw(); Store.run();
   const r = /^#r=([A-Za-z0-9-]{16,19})$/.exec(location.hash);
   if (r) { history.replaceState(null, '', location.pathname); if (Store.validCode(r[1]) && Store.code !== r[1]) join(r[1]); }
