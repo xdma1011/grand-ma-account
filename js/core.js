@@ -33,8 +33,8 @@
     return live(db.pays).sort((a, b) => b.c - a.c).map(p => { const items = live(db.items).filter(x => x.sid === p.id).sort(newest); return { ...p, items, total: sum(items) }; });
   }
 
-  /* المصاري اللي معي: كلهم سوا، ومنهم لجدتي. المشتريات بتنطرح من حصتها أول، واللي زاد عنها من جيبي.
-     المصروف = الحسابات المفتوحة بس: لما أعمامي يحاسبوني المصاري بترجع، فالباقي بيرجع كامل. */
+  /* المصاري: cash = اللي معي لحظة الكتابة + المصروف وقتها، فكل مشترى بعدها بينطرح لحاله. hers = اللي أعطتني ياه جدتي بالأصل.
+     لجدتي = حصتها − المشتريات، والباقي إلي. المصروف = الحسابات المفتوحة بس: لما أعمامي يحاسبوني المصاري بترجع. */
   function wallet(set, spent) {
     if (!set.cash) return null;
     const over = Math.max(0, spent - set.hers);
@@ -74,11 +74,14 @@
     o = o && typeof o === 'object' ? o : {};
     const list = (l, f) => { const seen = new Set(); return (Array.isArray(l) ? l : []).map(x => x && ID.test(x.id) && !seen.has(x.id) ? (seen.add(x.id), x.d ? { id: x.id, u: num(x.u), d: 1 } : f(x)) : null).filter(Boolean); };
     const s = o.set || {};
-    return {
+    const out = {
       items: list(o.items, x => DATE.test(x.at) && Number.isInteger(x.amt) && x.amt > 0 && x.amt <= MAX && str(x.what, 120).trim() ? { id: x.id, u: num(x.u), c: num(x.c), at: x.at, amt: x.amt, what: str(x.what, 120).trim(), sid: ID.test(x.sid) ? x.sid : '' } : null),
       pays: list(o.pays, x => ({ id: x.id, u: num(x.u), c: num(x.c), month: MONTH.test(x.month) ? x.month : '' })),
-      set: { u: num(s.u), phone: phone(str(s.phone, 20)) || '', cash: money(s.cash), hers: Math.min(money(s.hers), money(s.cash)) }
+      set: { u: num(s.u), phone: phone(str(s.phone, 20)) || '', cash: money(s.cash), hers: money(s.hers), n: 1 }
     };
+    // كتابة قديمة (بلا n): الرقم كان المصاري اللي بالجيبة وقتها، بس انحسب كأنه قبل المشتريات. بنرجّعله المصروف لحد وقتها
+    if (out.set.cash && !s.n) out.set.cash += sum(openMonths(out).flatMap(m => m.items).filter(x => x.c <= out.set.u));
+    return out;
   }
   // دمج جهازين: لكل سجل الأحدث بيفوز. نفس الوقت = ترتيب ثابت عشان الجهازين يطلعوا متطابقين
   function merge(a, b) {

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const { fmt, monthName, dm, openMonths, closed } = Core;
-  const UPDATED = '2027-01-01 12:40'; // آخر تعديل على الكود (توقيت عمّان). غيّره مع كل نشر
+  const UPDATED = '2027-01-01 13:38'; // آخر تعديل على الكود (توقيت عمّان). غيّره مع كل نشر
   const $ = (s, r = document) => r.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const n = f => `<bdi dir="ltr" class="n">${fmt(f)}</bdi>`, jd = f => `${n(f)} <small>دينار</small>`;
   const PASS = '123'; // بس عشان ما ينكبس التصفير بالغلط
@@ -44,18 +44,19 @@
   }
   const signed = f => f < 0 ? `<bdi dir="ltr" class="n neg">−${fmt(-f)}</bdi>` : n(f);
   function walletCard(spent) {
-    const w = Core.wallet(Store.db.set, spent);
-    if (!w) return '<button type="button" class="card walnew" data-act="wallet"><b>كم معك مصاري؟</b><span>اكتب كم معك وكم منهم لجدتك، وبتعرف كم باقي لكل واحد.</span></button>';
-    return `<div class="card wal"><div class="two"><div><small>باقي لجدتي</small><strong>${n(w.hers)}</strong></div><div><small>باقي إلي</small><strong>${signed(w.mine)}</strong></div></div>`
-      + (w.over ? `<p class="over">مصاري جدتك خلصت، ودفعت ${n(w.over)} من جيبك.</p>` : '')
-      + `<div class="walf"><span>لازم يكون معك هلق ${signed(w.now)} دينار</span><button type="button" class="link" data-act="wallet">تعديل</button></div></div>`;
+    const set = Store.db.set, w = Core.wallet(set, spent);
+    if (!w) return '<button type="button" class="card walnew" data-act="wallet"><b>كم معك مصاري هلق؟</b><span>اكتب كم معك وكم أعطتك جدتك، وبتعرف كم لكل واحد.</span></button>';
+    return `<div class="card wal"><div class="two"><div><small>باقي لجدتي</small><strong>${n(w.hers)}</strong><small>${n(set.hers)} ناقص ${n(spent)}</small></div><div><small>باقي إلي</small><strong>${signed(w.mine)}</strong><small>من ${signed(w.now)} معي هلق</small></div></div>`
+      + (w.over ? `<p class="over">مصاري جدتك خلصت، ودفعت ${n(w.over)} من جيبك.</p>` : w.mine < 0 ? `<p class="over">اللي معك أقل من مصاري جدتك بـ${n(-w.mine)}.</p>` : '')
+      + '<button type="button" class="link" data-act="wallet">عدّيت مصاريي، بدي أعدّل</button></div>';
   }
   function walletSheet() {
-    const s = Store.db.set, spent = Core.sum(openMonths(Store.db).map(m => ({ amt: m.total }))), val = f => f ? fmt(f).replace(/,/g, '') : '';
-    const read = () => { const c = Core.parseAmount($('#wC').value), h = $('#wH').value.trim() && Core.digits($('#wH').value) !== '0' ? Core.parseAmount($('#wH').value) : 0; return { cash: c, hers: h }; };
-    const live = () => { const r = read(), ok = r.cash && r.hers != null && r.hers <= r.cash, w = ok && Core.wallet(r, spent); $('#wO').innerHTML = w ? `المشتريات ${n(spent)}. باقي لجدتك <b>${n(w.hers)}</b>، وباقي إلك <b>${signed(w.mine)}</b>، ومعك هلق ${signed(w.now)}.` : r.cash && r.hers > r.cash ? 'اللي لجدتك أكثر من اللي معك كله.' : 'اكتب الرقمين.'; return ok ? r : null; };
-    sheet(`<h3>المصاري اللي معي</h3><label><span>كم معك كلهم سوا؟</span><input id="wC" inputmode="decimal" dir="ltr" placeholder="400" value="${val(s.cash)}"></label><label><span>كم منهم لجدتك؟</span><input id="wH" inputmode="decimal" dir="ltr" placeholder="250" value="${s.cash ? val(s.hers) || '0' : ''}"></label><p>اكتب المبلغ اللي بلّشت فيه، قبل المشتريات. المشتريات اللي مسجّلها بتنطرح لحالها.</p><p id="wO" class="wout" role="status"></p><div class="btns"><button type="button" class="main" data-act="ok">حفظ</button>${s.cash ? '<button type="button" class="bad" data-act="clear">امسحهم</button>' : ''}<button type="button" data-act="x">إلغاء</button></div>`, {
-      ok() { const r = live(); if (!r) { toast($('#wO').textContent); return; } if (save([['set', r]])) { close(); toast('انحفظ'); } },
+    const s = Store.db.set, spent = Core.sum(openMonths(Store.db).map(m => ({ amt: m.total }))), val = f => f ? fmt(f).replace(/,/g, '') : '0';
+    const amount = id => { const t = Core.digits($(id).value); return /^0+([.]0*)?$/.test(t) ? 0 : Core.parseAmount(t); };
+    const read = () => { const now = amount('#wC'), hers = amount('#wH'); return now == null || hers == null || !(now + spent) ? null : { cash: now + spent, hers }; };
+    const live = () => { const r = read(), w = r && Core.wallet(r, spent); $('#wO').innerHTML = w ? `لجدتك ${n(r.hers)} ناقص ${n(spent)} = <b>${n(w.hers)}</b><br>إلك ${n(w.now)} ناقص ${n(w.hers)} = <b>${signed(w.mine)}</b>` : 'اكتب الرقمين.'; return r; };
+    sheet(`<h3>المصاري</h3><label><span>كم معك هلق؟ (عدّ كل اللي بجيبتك)</span><input id="wC" inputmode="decimal" dir="ltr" placeholder="254" value="${s.cash ? val(Math.max(0, s.cash - spent)) : ''}"></label><label><span>كم أعطتك جدتك بالأصل؟</span><input id="wH" inputmode="decimal" dir="ltr" placeholder="250" value="${s.cash ? val(s.hers) : ''}"></label><p id="wO" class="wout" role="status"></p><p>أي مشترى بتسجّله بعدها بينطرح لحاله.</p><div class="btns"><button type="button" class="main" data-act="ok">حفظ</button>${s.cash ? '<button type="button" class="bad" data-act="clear">امسحهم</button>' : ''}<button type="button" data-act="x">إلغاء</button></div>`, {
+      ok() { const r = live(); if (!r) { toast('اكتب الرقمين'); return; } if (save([['set', r]])) { close(); toast('انحفظ'); } },
       clear() { const was = { cash: s.cash, hers: s.hers }; if (save([['set', { cash: 0, hers: 0 }]])) { close(); toast('انمسحوا', 'رجّعهم', () => save([['set', was]])); } }
     });
     ['#wC', '#wH'].forEach(q => $(q).addEventListener('input', live)); live();
