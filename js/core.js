@@ -33,6 +33,14 @@
     return live(db.pays).sort((a, b) => b.c - a.c).map(p => { const items = live(db.items).filter(x => x.sid === p.id).sort(newest); return { ...p, items, total: sum(items) }; });
   }
 
+  /* المصاري اللي معي: كلهم سوا، ومنهم لجدتي. المشتريات بتنطرح من حصتها أول، واللي زاد عنها من جيبي.
+     المصروف = الحسابات المفتوحة بس: لما أعمامي يحاسبوني المصاري بترجع، فالباقي بيرجع كامل. */
+  function wallet(set, spent) {
+    if (!set.cash) return null;
+    const over = Math.max(0, spent - set.hers);
+    return { now: set.cash - spent, hers: Math.max(0, set.hers - spent), mine: set.cash - set.hers - over, over, spent };
+  }
+
   const fold = s => latin(s).toLowerCase().replace(/[\u064B-\u065F\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/\s+/g, ' ').trim();
   // اقتراحات من اللي انكتب قبل: اللي بيبلّش بالكلمة أول، وبعدها الأكثر تكرارًا والأحدث
   function suggest(db, txt, max = 6) {
@@ -61,7 +69,7 @@
   }
 
   // أي بيانات جاية من الجهاز أو السحابة أو ملف بتمر من هون
-  const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', num = v => typeof v === 'number' && isFinite(v) && v >= 0 ? v : 0;
+  const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', num = v => typeof v === 'number' && isFinite(v) && v >= 0 ? v : 0, money = v => Number.isInteger(v) && v > 0 && v <= MAX ? v : 0;
   function clean(o) {
     o = o && typeof o === 'object' ? o : {};
     const list = (l, f) => { const seen = new Set(); return (Array.isArray(l) ? l : []).map(x => x && ID.test(x.id) && !seen.has(x.id) ? (seen.add(x.id), x.d ? { id: x.id, u: num(x.u), d: 1 } : f(x)) : null).filter(Boolean); };
@@ -69,7 +77,7 @@
     return {
       items: list(o.items, x => DATE.test(x.at) && Number.isInteger(x.amt) && x.amt > 0 && x.amt <= MAX && str(x.what, 120).trim() ? { id: x.id, u: num(x.u), c: num(x.c), at: x.at, amt: x.amt, what: str(x.what, 120).trim(), sid: ID.test(x.sid) ? x.sid : '' } : null),
       pays: list(o.pays, x => ({ id: x.id, u: num(x.u), c: num(x.c), month: MONTH.test(x.month) ? x.month : '' })),
-      set: { u: num(s.u), phone: phone(str(s.phone, 20)) || '' }
+      set: { u: num(s.u), phone: phone(str(s.phone, 20)) || '', cash: money(s.cash), hers: Math.min(money(s.hers), money(s.cash)) }
     };
   }
   // دمج جهازين: لكل سجل الأحدث بيفوز. نفس الوقت = ترتيب ثابت عشان الجهازين يطلعوا متطابقين
@@ -80,6 +88,6 @@
   }
   const same = (a, b) => { const e = { items: [], pays: [], set: { u: -1 } }; return JSON.stringify(merge(a, e)) === JSON.stringify(merge(b, e)); };
 
-  root.Core = { digits: t => latin(t).trim(), DATE, parseAmount, fmt, today, monthOf, monthName, dm, sum, live, openMonths, closed, suggest, message, phone, clean, merge, same };
+  root.Core = { digits: t => latin(t).trim(), DATE, parseAmount, fmt, today, monthOf, monthName, dm, sum, live, openMonths, closed, wallet, suggest, message, phone, clean, merge, same };
   if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

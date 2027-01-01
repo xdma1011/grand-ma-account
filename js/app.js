@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const { fmt, monthName, dm, openMonths, closed } = Core;
-  const UPDATED = '2026-12-30 14:19'; // آخر تعديل على الكود (توقيت عمّان). غيّره مع كل نشر
+  const UPDATED = '2027-01-01 12:10'; // آخر تعديل على الكود (توقيت عمّان). غيّره مع كل نشر
   const $ = (s, r = document) => r.querySelector(s), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const n = f => `<bdi dir="ltr" class="n">${fmt(f)}</bdi>`, jd = f => `${n(f)} <small>دينار</small>`;
   const PASS = '123'; // بس عشان ما ينكبس التصفير بالغلط
@@ -33,6 +33,7 @@
     const open = openMonths(Store.db), old = closed(Store.db), total = Core.sum(open.map(m => ({ amt: m.total }))), [txt, cls] = STATE[Store.state];
     $('#cloud').textContent = txt || 'الإعدادات'; $('#cloud').className = 'cloud ' + cls;
     $('#due').innerHTML = `<span>${open.length === 1 ? 'مجموع ' + monthName(open[0].month) : 'المجموع اللي ما تحاسبتوا عليه'}</span><div class="sum"><strong>${jd(total)}</strong>${copyBtn(total)}</div>${open.length > 1 ? `<p>${open.map(m => `${monthName(m.month)} ${n(m.total)}`).join(' · ')}</p>` : ''}`;
+    $('#wal').innerHTML = walletCard(total);
     const empty = !open.length && !old.length;
     $('#list').innerHTML = (Store.code && !Store.safe ? `<section class="card keep"><b>احفظ رمز الاسترجاع</b><p>لو ضاع التلفون أو انمسح المتصفح، هالرمز بيرجّع كل حسابك.</p><div class="btns"><button type="button" class="main" data-act="keep-wa">ابعته لواتسابي</button><button type="button" data-act="keep-copy">انسخه</button></div></section>` : '')
       + (empty ? `<section class="none"><p>ما في مشتريات لسا. اكتب أول وحدة فوق.</p><button type="button" class="link" data-act="join">مسجّل من قبل؟ رجّع حسابك بالرمز</button></section>` : '')
@@ -40,6 +41,24 @@
       + (old.length ? `<details class="card old"${$('.old') && $('.old').open ? ' open' : ''}><summary>حسابات مسكّرة <span class="n">${old.length}</span></summary>${old.map(p => `<button type="button" class="row" data-act="paid" data-id="${p.id}"><span>${p.month ? monthName(p.month) : 'حساب'}<small>تحاسبتوا ${dm(Core.today(new Date(p.c)))}</small></span>${n(p.total)}</button>`).join('')}</details>` : '')
       + `<p class="foot">آخر تحديث للبرنامج: <bdi dir="ltr">${UPDATED}</bdi></p>`;
     hints();
+  }
+  const signed = f => f < 0 ? `<bdi dir="ltr" class="n neg">−${fmt(-f)}</bdi>` : n(f);
+  function walletCard(spent) {
+    const w = Core.wallet(Store.db.set, spent);
+    if (!w) return '<button type="button" class="card walnew" data-act="wallet"><b>كم معك مصاري؟</b><span>اكتب كم معك وكم منهم لجدتك، وبتعرف كم باقي لكل واحد.</span></button>';
+    return `<div class="card wal"><div class="two"><div><small>باقي لجدتي</small><strong>${n(w.hers)}</strong></div><div><small>باقي إلي</small><strong>${signed(w.mine)}</strong></div></div>`
+      + (w.over ? `<p class="over">مصاري جدتك خلصت، ودفعت ${n(w.over)} من جيبك.</p>` : '')
+      + `<div class="walf"><span>لازم يكون معك هلق ${signed(w.now)} دينار</span><button type="button" class="link" data-act="wallet">تعديل</button></div></div>`;
+  }
+  function walletSheet() {
+    const s = Store.db.set, spent = Core.sum(openMonths(Store.db).map(m => ({ amt: m.total }))), val = f => f ? fmt(f).replace(/,/g, '') : '';
+    const read = () => { const c = Core.parseAmount($('#wC').value), h = $('#wH').value.trim() && Core.digits($('#wH').value) !== '0' ? Core.parseAmount($('#wH').value) : 0; return { cash: c, hers: h }; };
+    const live = () => { const r = read(), ok = r.cash && r.hers != null && r.hers <= r.cash, w = ok && Core.wallet(r, spent); $('#wO').innerHTML = w ? `المشتريات ${n(spent)}. باقي لجدتك <b>${n(w.hers)}</b>، وباقي إلك <b>${signed(w.mine)}</b>، ومعك هلق ${signed(w.now)}.` : r.cash && r.hers > r.cash ? 'اللي لجدتك أكثر من اللي معك كله.' : 'اكتب الرقمين.'; return ok ? r : null; };
+    sheet(`<h3>المصاري اللي معي</h3><label><span>كم معك كلهم سوا؟</span><input id="wC" inputmode="decimal" dir="ltr" placeholder="400" value="${val(s.cash)}"></label><label><span>كم منهم لجدتك؟</span><input id="wH" inputmode="decimal" dir="ltr" placeholder="250" value="${s.cash ? val(s.hers) || '0' : ''}"></label><p>اكتب المبلغ اللي بلّشت فيه، قبل المشتريات. المشتريات اللي مسجّلها بتنطرح لحالها.</p><p id="wO" class="wout" role="status"></p><div class="btns"><button type="button" class="main" data-act="ok">حفظ</button>${s.cash ? '<button type="button" class="bad" data-act="clear">امسحهم</button>' : ''}<button type="button" data-act="x">إلغاء</button></div>`, {
+      ok() { const r = live(); if (!r) { toast($('#wO').textContent); return; } if (save([['set', r]])) { close(); toast('انحفظ'); } },
+      clear() { const was = { cash: s.cash, hers: s.hers }; if (save([['set', { cash: 0, hers: 0 }]])) { close(); toast('انمسحوا', 'رجّعهم', () => save([['set', was]])); } }
+    });
+    ['#wC', '#wH'].forEach(q => $(q).addEventListener('input', live)); live();
   }
   function hints() { $('#sug').innerHTML = Core.suggest(Store.db, what.value).map(s => `<button type="button" data-act="pick">${esc(s)}</button>`).join(''); }
   function setDay(v) { day = v; document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); at.hidden = v !== 'x'; at.max = shift(0); if (v === 'x' && !at.value) at.value = shift(2); }
@@ -138,7 +157,7 @@
     num: async b => { const v = fmt(+b.dataset.v).replace(/,/g, ''); toast(await copy(v) ? `انتسخ: ${v}` : 'ما زبط النسخ'); },
     day: b => { setDay(b.dataset.v); if (day === 'x') try { at.showPicker(); } catch (e) { at.focus(); } },
     pick: b => { what.value = b.textContent; hints(); if (!Core.parseAmount(amt.value)) amt.focus(); },
-    edit: b => edit(b.dataset.id), settle: b => settle(b.dataset.m), paid: b => paid(b.dataset.id), cloud: settings, join: () => join(), x: close,
+    edit: b => edit(b.dataset.id), settle: b => settle(b.dataset.m), paid: b => paid(b.dataset.id), cloud: settings, wallet: walletSheet, join: () => join(), x: close,
     wa: b => { const m = openMonths(Store.db).find(o => o.month === b.dataset.m); if (m) send(Core.message('حساب جدتي', [m])); },
     'keep-wa': () => send(keepText(), () => Store.markSafe()), 'keep-copy': async () => { if (await copy(keepText())) { Store.markSafe(); toast('انتسخ. الصقه بمكان آمن'); } else toast('ما زبط النسخ'); }
   };
